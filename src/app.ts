@@ -1,5 +1,5 @@
 import express from "express";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
 import path from "path";
 import type { Coin, Country, CountryList, Issue, Year, YearList } from "../types";
 import { isAdmin } from "./routes/auth";
@@ -54,6 +54,15 @@ const setup = async () => {
     index++;
   }
   data.countryList.sort(cmpFirst);
+
+  if (!(await yearCollection.findOne({ name: "2027" }))) {
+    // A stable seed ID prevents duplicate years during simultaneous startups.
+    await yearCollection.updateOne(
+      { _id: new ObjectId("000000000000000000002027") },
+      { $setOnInsert: { name: "2027", coinIds: [] } },
+      { upsert: true }
+    );
+  }
 
   const yearList = (await yearCollection.find().toArray()) as Year[];
   index = 0;
