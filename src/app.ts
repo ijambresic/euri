@@ -3,6 +3,7 @@ import { MongoClient, ObjectId } from "mongodb";
 import path from "path";
 import type { Coin, Country, CountryList, Issue, Year, YearList } from "../types";
 import { isAdmin } from "./routes/auth";
+import { seedVatican2026 } from "./seeds/vatican2026";
 
 const app = express();
 const port = 3000;
@@ -44,6 +45,7 @@ const setup = async () => {
   const yearCollection = database.collection("Years");
   const coinCollection = database.collection("Coins");
   const issueCollection = database.collection("Issues");
+  const vaticanImages = await seedVatican2026(database);
 
   const countryList = (await countryCollection.find().toArray()) as Country[];
   let index = 0;
@@ -81,7 +83,7 @@ const setup = async () => {
 
   const coinList = (await coinCollection.find().toArray()) as Coin[];
   for (const coin of coinList) {
-    coin.src = `images/coins/${coin.code}.jpg`;
+    coin.src = vaticanImages.get(coin._id.toString()) ?? `images/coins/${coin.code}.jpg`;
     if (
       data.countryMap.get(coin.countryId.toString())?.TLA === "AUT" &&
       data.yearMap.get(coin.yearId.toString())?.name === "2027" &&

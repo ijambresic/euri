@@ -7,7 +7,7 @@ import type { Coin, Country, IssuePurchaseHistory, Order, Year } from "../types"
 type CoinDoc = Omit<Coin, "_id">;
 type CountryDoc = Omit<Country, "_id" | "index">;
 type YearDoc = Omit<Year, "_id" | "index">;
-type IssueDoc = {
+export type IssueDoc = {
   name: string;
   price: number;
   amount: number;
