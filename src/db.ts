@@ -7,7 +7,18 @@ import type { Coin, Country, IssuePurchaseHistory, Order, Year } from "../types"
 type CoinDoc = Omit<Coin, "_id">;
 type CountryDoc = Omit<Country, "_id" | "index">;
 type YearDoc = Omit<Year, "_id" | "index">;
-type IssueDoc = { name: string; price: number; amount: number; pending: number };
+type IssueDoc = {
+  name: string;
+  price: number;
+  amount: number;
+  pending: number;
+  returns?: {
+    id: string;
+    quantity: number;
+    date: Date;
+    timePeriods: string[];
+  }[];
+};
 type OrderDoc = Omit<Order, "_id">;
 type SellDoc = {
   timePeriod: string;

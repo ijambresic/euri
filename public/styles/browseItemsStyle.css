@@ -115,6 +115,31 @@ nav ul li:hover {
   background-color: #f2f2f2;
 }
 
+.selectionMode {
+  margin: 0 1rem 1.5rem;
+  padding: 1rem;
+  border-radius: 0.375rem;
+  background-color: #fff;
+}
+.selectionMode select {
+  margin-left: 0.5rem;
+  padding: 0.5rem;
+  font: inherit;
+}
+.selectionMode p {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+.returnMode .priceAndQtyContainer .price,
+.returnMode .priceAndQtyContainer .times,
+.returnMode .priceAndQtyContainer .rightSide {
+  display: none;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 /* checkout */
 #priceAndSendButton {
   padding: 0 1rem;

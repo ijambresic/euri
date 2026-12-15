@@ -82,6 +82,13 @@ const setup = async () => {
   const coinList = (await coinCollection.find().toArray()) as Coin[];
   for (const coin of coinList) {
     coin.src = `images/coins/${coin.code}.jpg`;
+    if (
+      data.countryMap.get(coin.countryId.toString())?.TLA === "AUT" &&
+      data.yearMap.get(coin.yearId.toString())?.name === "2027" &&
+      coin.name.toLowerCase().includes("beethoven")
+    ) {
+      coin.src = "images/coins/beethoven-2027.jpg";
+    }
     data.coinMap.set(coin._id.toString(), coin);
     for (const issueId of coin.issueIds) {
       const issue = data.issueMap.get(issueId.toString());
@@ -99,6 +106,7 @@ import { router as editIssueRouter } from "./routes/posts/editIssue";
 import { router as orderRouterPost } from "./routes/posts/order";
 import { router as orderRouterPut } from "./routes/puts/order";
 import { router as cartRouter } from "./routes/posts/cart";
+import { router as returnRouter } from "./routes/posts/return";
 import { router as analyticsRouter } from "./routes/analytics";
 import { router as loginRouter } from "./routes/auth";
 
@@ -121,6 +129,7 @@ app.use("/editIssue", editIssueRouter);
 app.use("/order", orderRouterPost);
 app.use("/order", orderRouterPut);
 app.use("/cart", cartRouter);
+app.use("/return", returnRouter);
 app.use("/analytics", analyticsRouter);
 
 setup()

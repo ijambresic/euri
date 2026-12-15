@@ -5,7 +5,7 @@ import { data } from "../app";
 import type { Coin } from "../../types";
 import type { ObjectId } from "mongodb";
 
-const getIssues = (coinList: Coin[]) => {
+const getIssues = (coinList: Coin[], returning: boolean) => {
   const issues = {} as {
     [issueId: string]: { id: string; name: string; price: string; limit: number };
   };
@@ -19,7 +19,7 @@ const getIssues = (coinList: Coin[]) => {
         id: issueId.toString(),
         name: issue.name,
         price: issue.price,
-        limit: Math.min(10, Number(issue.amount) - issue.pending),
+        limit: returning ? Number.MAX_SAFE_INTEGER : Math.max(0, Math.min(10, Number(issue.amount) - issue.pending)),
       };
     }
   }
@@ -50,7 +50,7 @@ router.get("/country/:countryId", (req, res) => {
 
   const coinList = getCoins(coinIds);
 
-  const issues = getIssues(coinList);
+  const issues = getIssues(coinList, req.query.mode === "return");
 
   return res.send({ filter: country.name, coinList, issues });
 });
@@ -66,7 +66,7 @@ router.get("/year/:yearId", (req, res) => {
   const coinIds = year.coinIds;
 
   const coinList = getCoins(coinIds);
-  const issues = getIssues(coinList);
+  const issues = getIssues(coinList, req.query.mode === "return");
 
   return res.send({ filter: year.name, coinList, issues });
 });
