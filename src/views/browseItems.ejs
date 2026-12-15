@@ -24,15 +24,24 @@
     <title>LootLake - Browsing</title>
 </head>
 <body>
-    <ul class="adminNavigation hidden">
+    <ul class="adminNavigation" id="adminNavigation" hidden>
         <li><a href="/login">Admin</a></li>
         <li><a href="/edit">Edit</a></li>
         <li><a href="/orders">Orders</a></li>
+        <li class="selectionMode">
+            <label for="selectionMode">Vrsta odabira</label>
+            <select id="selectionMode" aria-describedby="selectionModeHint">
+                <option value="sale">Rezervacija</option>
+                <option value="return">Povrat</option>
+            </select>
+            <p id="selectionModeHint"></p>
+        </li>
     </ul>
 
     <header>
-        <button type="button" class="titleButton">
+        <button type="button" class="titleButton" aria-controls="adminNavigation" aria-expanded="false" title="Izbornik i način odabira">
             <h1>LootLake</h1>
+            <span id="selectionModeIndicator" class="modeIndicator" aria-live="polite">Rezervacija</span>
         </button>
 
         <nav>
@@ -46,15 +55,6 @@
 
 
 
-
-    <div class="selectionMode">
-        <label for="selectionMode">Vrsta odabira</label>
-        <select id="selectionMode" aria-describedby="selectionModeHint">
-            <option value="sale">Rezervacija</option>
-            <option value="return">Povrat</option>
-        </select>
-        <p id="selectionModeHint"></p>
-    </div>
 
     <div id="priceAndSendButton">
         <p class="cartSum">Total: €0</p>

@@ -4,7 +4,7 @@ import { getCountryFromId, getYearFromId } from "./utils.js";
 import type { CoinOnClient, IssueOnClient } from "../../../types.js";
 import { cart } from "../cart.js";
 
-const adminNavigation = document.querySelector(".adminNavigation")!;
+const adminNavigation = document.querySelector(".adminNavigation") as HTMLElement;
 const titleButton = document.querySelector(".titleButton")!;
 const navigationButtons = document.querySelectorAll("nav a")!;
 const navSelectedItemsWorth = document.querySelector(".navSelectedItemsWorth")!;
@@ -32,7 +32,8 @@ filterDropdowns.forEach((dropdown) => {
 });
 
 function showAdminNavigation() {
-  adminNavigation.classList.toggle("hidden");
+  adminNavigation.hidden = !adminNavigation.hidden;
+  titleButton.setAttribute("aria-expanded", String(!adminNavigation.hidden));
 }
 function handleNavigationButtonClick(event: Event) {
   const targetA = event.target as HTMLAnchorElement;
