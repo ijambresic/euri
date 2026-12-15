@@ -22,8 +22,10 @@ const sendOrderButton = document.querySelector(".sendOrderButton") as HTMLButton
 const clearOrderButton = document.querySelector(".clearOrderButton") as HTMLButtonElement;
 const selectionMode = document.getElementById("selectionMode") as HTMLSelectElement;
 const selectionModeHint = document.getElementById("selectionModeHint") as HTMLElement;
+const modeIndicator = document.getElementById("selectionModeIndicator") as HTMLElement;
 
 selectionMode.value = cart.returning ? "return" : "sale";
+modeIndicator.textContent = cart.returning ? "↩ Povrat" : "Rezervacija";
 document.body.classList.toggle("returnMode", cart.returning);
 sendOrderButton.textContent = cart.returning ? "↩️ Evidentiraj povrat" : "💵 Rezerviraj";
 selectionModeHint.textContent = cart.returning
