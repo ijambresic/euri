@@ -34,24 +34,7 @@ router.get("/days", asyncHandler(async (req, res) => {
   // Get the coin data
   const coin = data.coinMap.get(coinId) as Coin;
 
-  // Initialize the datasets array
-  const datasets = [];
-
-  for (const issueId of coin.issueIds) {
-    const issue = data.issueMap.get(issueId.toString());
-
-    if (!issue) {
-      continue;
-    }
-
-    const dataset = {
-      label: issue.name as string,
-      data: await getSellData(timePeriods, coinId, issueId.toString()),
-    };
-
-    // Add the dataset to the datasets array
-    datasets.push(dataset);
-  }
+  const datasets = await getDatasets(timePeriods, coinId, coin);
 
   // Send the labels and datasets in the response
   return res.send({ labels, datasets });
@@ -82,27 +65,7 @@ router.get("/months", asyncHandler(async (req, res) => {
   // Get the coin data
   const coin = data.coinMap.get(coinId) as Coin;
 
-  // Initialize the datasets array
-  const datasets = [];
-
-  // Loop through each issueId and create a dataset for it
-  for (const issueId of coin.issueIds) {
-    const issue = data.issueMap.get(issueId.toString());
-
-    // Skip if issue is not found
-    if (!issue) {
-      continue;
-    }
-
-    // Create a dataset for the issue
-    const dataset = {
-      label: issue.name as string,
-      data: await getSellData(timePeriods, coinId, issueId.toString()),
-    };
-
-    // Add the dataset to the datasets array
-    datasets.push(dataset);
-  }
+  const datasets = await getDatasets(timePeriods, coinId, coin);
   // Send the labels and datasets in the response
   return res.send({ labels, datasets });
 }));
@@ -131,11 +94,40 @@ async function validateCoinId(
   return coinId as string;
 }
 
+async function getDatasets(timePeriods: string[], coinId: string, coin: Coin) {
+  const documents = await collections.issues()
+    .find({ _id: { $in: coin.issueIds } })
+    .toArray();
+  const histories = new Map(documents.map((issue) => [issue._id.toString(), issue.returns]));
+  const colors = ["#319d6a", "#2c8bb7", "#8070be", "#a0a13c"];
+  const datasets = [];
+
+  for (const [index, id] of coin.issueIds.entries()) {
+    const issueId = id.toString();
+    const issue = data.issueMap.get(issueId);
+    if (!issue) continue;
+    const returns = histories.get(issueId) ?? [];
+    datasets.push({
+      label: `${issue.name} · Prodano`,
+      data: await getSellData(timePeriods, coinId, issueId),
+      backgroundColor: colors[index % colors.length],
+    });
+    datasets.push({
+      label: `${issue.name} · Povrat`,
+      data: timePeriods.map((period) => -returns.reduce(
+        (sum, entry) => sum + (entry.timePeriods.includes(period) ? entry.quantity : 0), 0
+      )),
+      backgroundColor: "#db5c62",
+    });
+  }
+  return datasets;
+}
+
 // Function to get sell data
 async function getSellData(timePeriods: string[], coinId: string, issueId: string) {
   const sells = collections.sells();
 
-  const datasetData: (number | undefined)[] = timePeriods.map(() => 0);
+  const datasetData: number[] = timePeriods.map(() => 0);
 
   let index = 0;
   const promises = [];
@@ -143,7 +135,7 @@ async function getSellData(timePeriods: string[], coinId: string, issueId: strin
   for (const timePeriod of timePeriods) {
     const localIndex = index;
     const promise = sells.findOne({ timePeriod, coinId: new ObjectId(coinId) }).then(item => {
-      if (item) datasetData[localIndex] = item.issueSells[issueId];
+      datasetData[localIndex] = item?.issueSells[issueId] ?? 0;
     });
     promises.push(promise);
     index++;

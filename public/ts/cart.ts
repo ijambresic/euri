@@ -26,8 +26,8 @@ import type { CartItemOnClient, CoinOnClient, IssueOnClient } from "../../types"
 type StoredCart = { [issueId: string]: number | string };
 
 // The cart as kept in localStorage: issue id -> amount.
-function readStoredCart(): StoredCart {
-  return JSON.parse(localStorage.getItem("euroCart") ?? "{}") ?? {};
+function readStoredCart(key: string): StoredCart {
+  return JSON.parse(localStorage.getItem(key) ?? "{}") ?? {};
 }
 
 /**
@@ -36,6 +36,9 @@ function readStoredCart(): StoredCart {
 class Cart {
   #price: number;
   #list: { [issueId: string]: CartItemOnClient };
+  #storageKey: string;
+  readonly returning = localStorage.getItem("euroSelectionMode") === "return";
+  sending = false;
 
   /**
    * Create a new shopping cart.
@@ -43,10 +46,11 @@ class Cart {
   constructor() {
     this.#price = 0;
     this.#list = {};
+    this.#storageKey = this.returning ? "euroReturnCart" : "euroCart";
 
     // see if localStorage exits, if not create it
-    if (localStorage.getItem("euroCart") === null) {
-      localStorage.setItem("euroCart", JSON.stringify({}));
+    if (localStorage.getItem(this.#storageKey) === null) {
+      localStorage.setItem(this.#storageKey, JSON.stringify({}));
     }
   }
 
@@ -71,7 +75,7 @@ class Cart {
 
   add = (coin: CoinOnClient, issue: IssueOnClient) => {
     if (this.#list.hasOwnProperty(issue.id)) {
-      if (this.#list[issue.id].amount === issue.limit) {
+      if (this.#list[issue.id].amount >= issue.limit) {
         console.log("Limit dosegnut");
         return false;
       }
@@ -80,12 +84,12 @@ class Cart {
       this.#list[issue.id].amount++;
       this.#list[issue.id].total += Number(issue.price);
 
-      const storageCart = readStoredCart();
+      const storageCart = readStoredCart(this.#storageKey);
 
       let num = parseInt(String(storageCart[issue.id] || "0"));
       num++;
       storageCart[issue.id] = num;
-      localStorage.setItem("euroCart", JSON.stringify(storageCart));
+      localStorage.setItem(this.#storageKey, JSON.stringify(storageCart));
       return true;
     }
     if (issue.limit === 0) {
@@ -99,9 +103,9 @@ class Cart {
       amount: 1,
       total: Number(issue.price),
     };
-    const storageCart = readStoredCart();
+    const storageCart = readStoredCart(this.#storageKey);
     storageCart[issue.id] = "1";
-    localStorage.setItem("euroCart", JSON.stringify(storageCart));
+    localStorage.setItem(this.#storageKey, JSON.stringify(storageCart));
 
     this.#price += Number(issue.price);
     console.log(this.getItems());
@@ -117,20 +121,20 @@ class Cart {
     this.#list[issue.id].amount--;
     this.#list[issue.id].total -= Number(issue.price);
 
-    const storageCart = readStoredCart();
+    const storageCart = readStoredCart(this.#storageKey);
 
     // TODO: jel bi bilo bolje zapisati #list.amount, tako da sigurno bude isto ko displayano
     let num = parseInt(String(storageCart[issue.id] || "0"));
     num--;
     storageCart[issue.id] = num;
-    localStorage.setItem("euroCart", JSON.stringify(storageCart));
+    localStorage.setItem(this.#storageKey, JSON.stringify(storageCart));
 
     if (this.#list[issue.id].amount === 0) {
       delete this.#list[issue.id];
 
       // remove javascript object key
       delete storageCart[issue.id];
-      localStorage.setItem("euroCart", JSON.stringify(storageCart));
+      localStorage.setItem(this.#storageKey, JSON.stringify(storageCart));
 
       return false;
     }
@@ -142,11 +146,11 @@ class Cart {
       this.#price -= Number(issue.price) * this.#list[issue.id].amount;
       delete this.#list[issue.id];
 
-      const storageCart = readStoredCart();
+      const storageCart = readStoredCart(this.#storageKey);
 
       delete storageCart[issue.id];
 
-      localStorage.setItem("euroCart", JSON.stringify(storageCart));
+      localStorage.setItem(this.#storageKey, JSON.stringify(storageCart));
     }
   };
 
@@ -154,7 +158,8 @@ class Cart {
     this.#price = 0;
     this.#list = {};
 
-    localStorage.setItem("euroCart", JSON.stringify({}));
+    localStorage.setItem(this.#storageKey, JSON.stringify({}));
+    if (this.returning) localStorage.removeItem("euroReturnRequests");
   };
 
   /**
@@ -204,16 +209,48 @@ class Cart {
     }
   };
 
+  sendReturns = async (): Promise<string | undefined> => {
+    if (!this.returning) return "Odaberi način Povrat.";
+    try {
+      const requests: { [issueId: string]: { id: string; quantity: number } } =
+        JSON.parse(localStorage.getItem("euroReturnRequests") ?? "{}");
+      for (const item of this.getItems()) {
+        const issueId = item.issue.id;
+        if (requests[issueId]?.quantity !== item.amount) {
+          const bytes = crypto.getRandomValues(new Uint8Array(12));
+          const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+          requests[issueId] = { id, quantity: item.amount };
+          localStorage.setItem("euroReturnRequests", JSON.stringify(requests));
+        }
+        const response = await fetch("/return", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ issueId, ...requests[issueId] }),
+        });
+        const result = await response.json();
+        if (!response.ok || result.error) {
+          return result.message ?? "Povrat nije potvrđen. Ponovi slanje za dovršetak.";
+        }
+        this.removeAll(item.issue);
+        delete requests[issueId];
+        localStorage.setItem("euroReturnRequests", JSON.stringify(requests));
+      }
+    } catch (error) {
+      console.error("Could not send return.", error);
+      return "Slanje je prekinuto. Preostale stavke su sačuvane. Ponovi slanje za dovršetak.";
+    }
+  };
+
   load = async () => {
     this.#price = 0;
     this.#list = {};
 
-    const response = await fetch("/cart", {
+    const response = await fetch(this.returning ? "/cart?mode=return" : "/cart", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: localStorage.getItem("euroCart"),
+      body: localStorage.getItem(this.#storageKey),
     });
 
     if (!response.ok) {
@@ -228,6 +265,9 @@ class Cart {
     console.log(data);
     this.#price = data.price;
     this.#list = data.list;
+    localStorage.setItem(this.#storageKey, JSON.stringify(
+      Object.fromEntries(this.getItems().map((item) => [item.issue.id, item.amount]))
+    ));
   };
 }
 

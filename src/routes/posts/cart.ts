@@ -12,7 +12,7 @@ router.post("/", (req, res) => {
   for (const [key, value] of Object.entries(local)) {
     const amount = Number(value);
 
-    if (isNaN(amount) || amount < 0) {
+    if (!Number.isSafeInteger(amount) || amount < 0) {
       return res.status(400).send("Invalid amount");
     }
 
@@ -38,7 +38,9 @@ router.post("/", (req, res) => {
       id: issueRaw._id.toString(),
       name: issueRaw.name,
       price: issueRaw.price,
-      limit: Math.min(10, Number(issueRaw.amount) - issueRaw.pending),
+      limit: req.query.mode === "return"
+        ? Number.MAX_SAFE_INTEGER
+        : Math.max(0, Math.min(10, Number(issueRaw.amount) - issueRaw.pending)),
     };
 
     // Get the coin associated with the issue
@@ -50,18 +52,18 @@ router.post("/", (req, res) => {
     }
 
     // If the amount exceeds the issue limit, adjust it
-    if (amount > issue.limit) local[issueId] = issue.limit;
-    if (amount === 0) continue;
+    const selectedAmount = Math.min(amount, issue.limit);
+    if (selectedAmount === 0) continue;
 
     // Add the item to the cart and update the total price
     cart[issueId] = {
       coin,
       issue,
-      amount,
-      total: amount * Number(issue.price),
+      amount: selectedAmount,
+      total: selectedAmount * Number(issue.price),
     };
 
-    price += amount * Number(issue.price);
+    price += selectedAmount * Number(issue.price);
   }
 
   console.log(`Sent cart with ${Object.keys(cart).length} items back to client`);

@@ -8,6 +8,7 @@ type ResponseData = {
 type Dataset = {
   label: string;
   data: (number | null)[];
+  backgroundColor?: string;
 };
 
 const daysCanvas = document.getElementById("daysChart") as HTMLCanvasElement;
@@ -52,9 +53,22 @@ export const loadData = async (coinId: string) => {
         datasets,
       },
       options: {
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          title: { display: true, text: "Prodano (+) i povrati (−)" },
+          tooltip: {
+            callbacks: {
+              label: (context) => `${context.dataset.label}: ${Math.abs(context.parsed.y ?? 0)} kom`,
+              footer: (items) => `Neto prodano: ${items.reduce((sum, item) => sum + (item.parsed.y ?? 0), 0)} kom`,
+            },
+          },
+        },
         scales: {
           y: {
             stacked: true,
+            beginAtZero: true,
+            title: { display: true, text: "Broj kovanica" },
+            ticks: { precision: 0 },
           },
           x: {
             stacked: true,

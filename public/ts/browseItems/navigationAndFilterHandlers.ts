@@ -140,7 +140,7 @@ export async function updateCoinListBasedOnFilter(
 }
 
 async function fetchCoins(filterType: "year" | "country", filterValue: string) {
-  const response = await fetch(`/coins/${filterType}/${filterValue}`);
+  const response = await fetch(`/coins/${filterType}/${filterValue}${cart.returning ? "?mode=return" : ""}`);
 
   if (!response.ok) {
     throw new Error("Failed to fetch the data");
@@ -162,8 +162,8 @@ export function updateNavSelectedItemsWorth() {
   const moneyAmount = cart.getPrice();
   const qty = cart.getItemCount();
 
-  navSelectedItemsWorth.textContent = `€${moneyAmount} (${qty})`;
-  cartSum.textContent = `Total: €${moneyAmount} (${qty})`;
+  navSelectedItemsWorth.textContent = cart.returning ? `↩ ${qty} kom` : `€${moneyAmount} (${qty})`;
+  cartSum.textContent = cart.returning ? `Povrat: ${qty} kom` : `Total: €${moneyAmount} (${qty})`;
 }
 
 function setDropdownValues(filterType: "year" | "country", filterValue: string) {

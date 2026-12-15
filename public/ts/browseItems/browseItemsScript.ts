@@ -4,7 +4,7 @@ import {
   fetchedData,
   updateCoinListBasedOnFilter,
 } from "./navigationAndFilterHandlers.js";
-import { createIssueHtmlElement, updateItemUiToMatchCart } from "./htmlGenerator.js";
+import { createIssueHtmlElement, renderCartListFromCart, updateItemUiToMatchCart } from "./htmlGenerator.js";
 import { getTagInfo } from "./utils.js";
 import type { IssueOnClient } from "../../../types.js";
 
@@ -18,8 +18,21 @@ cart
 
 // DOM elements
 const iconButtons = document.querySelectorAll(".iconButton");
-const sendOrderButton = document.querySelector(".sendOrderButton")!;
-const clearOrderButton = document.querySelector(".clearOrderButton")!;
+const sendOrderButton = document.querySelector(".sendOrderButton") as HTMLButtonElement;
+const clearOrderButton = document.querySelector(".clearOrderButton") as HTMLButtonElement;
+const selectionMode = document.getElementById("selectionMode") as HTMLSelectElement;
+const selectionModeHint = document.getElementById("selectionModeHint") as HTMLElement;
+
+selectionMode.value = cart.returning ? "return" : "sale";
+document.body.classList.toggle("returnMode", cart.returning);
+sendOrderButton.textContent = cart.returning ? "↩️ Evidentiraj povrat" : "💵 Rezerviraj";
+selectionModeHint.textContent = cart.returning
+  ? "Odaberi vraćene kovanice, zatim u Odabrano potvrdi povrat i povećaj zalihu."
+  : "Odaberi kovanice za rezervaciju.";
+selectionMode.addEventListener("change", () => {
+  localStorage.setItem("euroSelectionMode", selectionMode.value);
+  window.location.reload();
+});
 
 // Event listeners
 window.addEventListener("resize", () => {
@@ -29,23 +42,41 @@ iconButtons.forEach((iconButton) => {
   iconButton.addEventListener("click", handleIconButtonClick);
 });
 sendOrderButton.addEventListener("click", async () => {
-  if (cart.getItems().length === 0) {
+  if (cart.sending || cart.getItems().length === 0) {
     console.log("Cart is empty");
     return;
   }
 
-  const error = await cart.sendOrder();
-
-  if (error) {
-    alert("Greška prilikom slanja narudžbe. Pokušajte ponovo.");
-    return;
+  if (cart.returning && !confirm(`Potvrdi povrat ${cart.getItemCount()} kovanica i povećanje zalihe.`)) return;
+  cart.sending = true;
+  sendOrderButton.disabled = true;
+  clearOrderButton.disabled = true;
+  selectionMode.disabled = true;
+  try {
+    if (cart.returning) {
+      const error = await cart.sendReturns();
+      if (error) {
+        renderCartListFromCart();
+        updateNavSelectedItemsWorth();
+        alert(error);
+        return;
+      }
+    } else if (await cart.sendOrder()) {
+      alert("Greška prilikom slanja narudžbe. Pokušajte ponovo.");
+      return;
+    }
+    alert(cart.returning ? "Povrat je evidentiran i zaliha ažurirana." : "Narudžba uspješno poslana.");
+    cart.clear();
+    window.location.reload();
+  } finally {
+    cart.sending = false;
+    sendOrderButton.disabled = false;
+    clearOrderButton.disabled = false;
+    selectionMode.disabled = false;
   }
-
-  alert("Narudžba uspješno poslana.");
-  cart.clear();
-  window.location.reload();
 });
 clearOrderButton.addEventListener("click", () => {
+  if (cart.sending) return;
   cart.clear();
   window.location.reload();
 });
@@ -54,6 +85,7 @@ clearOrderButton.addEventListener("click", () => {
 
 // Handle button click, call the appropriate function based on the button type
 export function handleIconButtonClick(event: Event) {
+  if (cart.sending) return;
   const target = event.target as HTMLElement;
   const iconButton = target.closest(".iconButton") as HTMLElement;
   const itemContainer = iconButton?.closest(".itemContainer") as HTMLElement;

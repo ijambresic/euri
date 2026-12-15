@@ -5,17 +5,7 @@ export const router = express.Router();
 
 import { data } from "../../app";
 import { collections } from "../../db";
-
-const getDayMonth = (date: Date) => {
-  const day = date.getDate();
-  const month = date.getMonth() + 1;
-  const year = date.getFullYear();
-
-  const ddmmyyyy = `${day < 10 ? "0" : ""}${day}${month < 10 ? "0" : ""}${month}${year}`;
-  const mmyyyy = `${month < 10 ? "0" : ""}${month}${year}`;
-
-  return [ddmmyyyy, mmyyyy] as const;
-};
+import { getSalesTimePeriods } from "../../salesTimePeriods";
 
 const updateOrder = async (req: Request, res: Response, status: "accepted" | "declined") => {
   const { id } = req.body;
@@ -42,7 +32,7 @@ const updateOrder = async (req: Request, res: Response, status: "accepted" | "de
       coinId: data.issueMap.get(issueId)?.coinId,
     }));
 
-    const [day, month] = getDayMonth(new Date());
+    const [day, month] = getSalesTimePeriods(new Date());
 
     if (accepted) {
       // Sales are recorded per coin, so every issue has to lead to a known coin
