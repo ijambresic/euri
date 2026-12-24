@@ -2,6 +2,7 @@ import type { IssueOnClient } from "../../../types.js";
 import { cart } from "../cart.js";
 import { handlePrimaryTagClick, handleIconButtonClick } from "./browseItemsScript.js";
 import { getCountryFromId, getYearFromId } from "./utils.js";
+import { formatEuro, priceInCents } from "../money.js";
 
 type CreateCoinHtmlElementArgs = {
   id: string;
@@ -121,8 +122,8 @@ export function createCoinHtmlElement({
   const issuePrices = issueList.map((issue) => Number(issue.price));
   price.textContent =
     issuePrices.length > 1
-      ? `€${Math.min(...issuePrices)} - €${Math.max(...issuePrices)}`
-      : `€${issuePrices[0]}`;
+      ? `${formatEuro(Math.min(...issuePrices))} - ${formatEuro(Math.max(...issuePrices))}`
+      : formatEuro(issuePrices[0]);
   times.textContent = "x";
   qty.textContent = "0 kom";
   rightSide.textContent = "= 0€";
@@ -184,7 +185,7 @@ export function createIssueHtmlElement(issueData: IssueOnClient) {
 
   // Set the text content
   tag.textContent = issueData.name;
-  price.textContent = `€ ${issueData.price || "Nan"}`;
+  price.textContent = formatEuro(Number(issueData.price));
   times.textContent = "x";
   qty.textContent = "0 kom";
   rightSide.textContent = "= 0 €";
@@ -233,37 +234,30 @@ export function renderCartListFromCart() {
 export function updateItemUiToMatchCart(HtmlElement: HTMLElement, issueId: string) {
   const htmlType = HtmlElement.querySelector<HTMLElement>(".iconButton")?.dataset.buttonType;
   const cartItem = cart.getIssue(issueId);
-
-  console.log("issueInCart", cartItem);
+  const coinId = HtmlElement.querySelector<HTMLElement>(".item")?.id ?? HtmlElement.id;
+  const selectedItems = htmlType === "dropdown"
+    ? cart.getItems().filter((item) => item.coin._id === coinId)
+    : cartItem ? [cartItem] : [];
 
   // get DOM elements
   const qty = HtmlElement.querySelector(".qty");
   const sum = HtmlElement.querySelector(".rightSide");
   const priceAndQtyContainer = HtmlElement.querySelector(".priceAndQtyContainer");
 
-  if (cartItem === undefined) {
+  if (selectedItems.length === 0) {
     priceAndQtyContainer!.classList.add("noneSelected");
     return;
   }
 
-  const hasSubitems = cartItem.coin.issueIds.length > 1 && htmlType === "dropdown";
-
-  const subItems = hasSubitems
-    ? cart.getItems().filter((item) => item.coin._id === cartItem.coin._id)
-    : [];
-
   // Get the values
-  const qtyValue = hasSubitems
-    ? subItems.reduce((acc, item) => acc + item.amount, 0)
-    : cartItem.amount;
-
-  const sumValue = hasSubitems
-    ? subItems.reduce((acc, item) => acc + item.total, 0)
-    : cartItem.total;
+  const qtyValue = selectedItems.reduce((sum, item) => sum + item.amount, 0);
+  const sumValue = selectedItems.reduce(
+    (sum, item) => sum + priceInCents(item.issue.price) * item.amount, 0
+  ) / 100;
 
   // Update the DOM
   qty!.textContent = `${qtyValue} kom`;
-  sum!.textContent = `= ${sumValue} €`;
+  sum!.textContent = `= ${formatEuro(sumValue)}`;
 
   // Toggle the priceAndQtyContainer .noneSelected class
   priceAndQtyContainer!.classList.remove("noneSelected");

@@ -20,7 +20,7 @@ router.post("/", (req, res) => {
   }
 
   // Initialize the cart and total price
-  let price = 0;
+  let totalCents = 0;
   const cart: { [issueId: string]: CartItem } = {};
 
   // Populate the cart with items from the input
@@ -56,18 +56,19 @@ router.post("/", (req, res) => {
     if (selectedAmount === 0) continue;
 
     // Add the item to the cart and update the total price
+    const issueTotalCents = Math.round(Number(issue.price) * 100) * selectedAmount;
     cart[issueId] = {
       coin,
       issue,
       amount: selectedAmount,
-      total: selectedAmount * Number(issue.price),
+      total: issueTotalCents / 100,
     };
 
-    price += selectedAmount * Number(issue.price);
+    totalCents += issueTotalCents;
   }
 
   console.log(`Sent cart with ${Object.keys(cart).length} items back to client`);
 
   // Send the cart and total price as the response
-  return res.json({ list: cart, price });
+  return res.json({ list: cart, price: totalCents / 100 });
 });

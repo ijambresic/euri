@@ -22,8 +22,12 @@
 */
 
 import type { CartItemOnClient, CoinOnClient, IssueOnClient } from "../../types";
+import { priceInCents } from "./money.js";
 
 type StoredCart = { [issueId: string]: number | string };
+type ReturnRequests = {
+  [issueId: string]: { id: string; quantity: number; unitPriceCents?: number };
+};
 
 // The cart as kept in localStorage: issue id -> amount.
 function readStoredCart(key: string): StoredCart {
@@ -54,7 +58,7 @@ class Cart {
     }
   }
 
-  getPrice = (): number => this.#price;
+  getPrice = (): number => this.#price / 100;
 
   getItems = () => {
     // Mozda napravit u buducnosti da se sortira po necem korisnom prije returna
@@ -80,9 +84,9 @@ class Cart {
         return false;
       }
 
-      this.#price += Number(issue.price);
+      this.#price += priceInCents(this.#list[issue.id].issue.price);
       this.#list[issue.id].amount++;
-      this.#list[issue.id].total += Number(issue.price);
+      this.#list[issue.id].total = priceInCents(this.#list[issue.id].issue.price) * this.#list[issue.id].amount / 100;
 
       const storageCart = readStoredCart(this.#storageKey);
 
@@ -101,13 +105,13 @@ class Cart {
       coin,
       issue,
       amount: 1,
-      total: Number(issue.price),
+      total: priceInCents(issue.price) / 100,
     };
     const storageCart = readStoredCart(this.#storageKey);
     storageCart[issue.id] = "1";
     localStorage.setItem(this.#storageKey, JSON.stringify(storageCart));
 
-    this.#price += Number(issue.price);
+    this.#price += priceInCents(issue.price);
     console.log(this.getItems());
     return true;
   };
@@ -117,9 +121,9 @@ class Cart {
       console.log("Item nije u cartu");
       return false;
     }
-    this.#price -= Number(issue.price);
+    this.#price -= priceInCents(this.#list[issue.id].issue.price);
     this.#list[issue.id].amount--;
-    this.#list[issue.id].total -= Number(issue.price);
+    this.#list[issue.id].total = priceInCents(this.#list[issue.id].issue.price) * this.#list[issue.id].amount / 100;
 
     const storageCart = readStoredCart(this.#storageKey);
 
@@ -143,7 +147,7 @@ class Cart {
 
   removeAll = (issue: IssueOnClient) => {
     if (this.#list.hasOwnProperty(issue.id)) {
-      this.#price -= Number(issue.price) * this.#list[issue.id].amount;
+      this.#price -= priceInCents(this.#list[issue.id].issue.price) * this.#list[issue.id].amount;
       delete this.#list[issue.id];
 
       const storageCart = readStoredCart(this.#storageKey);
@@ -212,14 +216,16 @@ class Cart {
   sendReturns = async (): Promise<string | undefined> => {
     if (!this.returning) return "Odaberi način Povrat.";
     try {
-      const requests: { [issueId: string]: { id: string; quantity: number } } =
+      const requests: ReturnRequests =
         JSON.parse(localStorage.getItem("euroReturnRequests") ?? "{}");
       for (const item of this.getItems()) {
         const issueId = item.issue.id;
         if (requests[issueId]?.quantity !== item.amount) {
           const bytes = crypto.getRandomValues(new Uint8Array(12));
           const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-          requests[issueId] = { id, quantity: item.amount };
+          requests[issueId] = {
+            id, quantity: item.amount, unitPriceCents: priceInCents(item.issue.price),
+          };
           localStorage.setItem("euroReturnRequests", JSON.stringify(requests));
         }
         const response = await fetch("/return", {
@@ -229,6 +235,11 @@ class Cart {
         });
         const result = await response.json();
         if (!response.ok || result.error) {
+          if (result.code === "PRICE_CHANGED") {
+            delete requests[issueId];
+            localStorage.setItem("euroReturnRequests", JSON.stringify(requests));
+            await this.load();
+          }
           return result.message ?? "Povrat nije potvrđen. Ponovi slanje za dovršetak.";
         }
         this.removeAll(item.issue);
@@ -263,8 +274,18 @@ class Cart {
       list: { [issueId: string]: CartItemOnClient };
     };
     console.log(data);
-    this.#price = data.price;
     this.#list = data.list;
+    const requests: ReturnRequests = this.returning
+      ? JSON.parse(localStorage.getItem("euroReturnRequests") ?? "{}") : {};
+    for (const item of this.getItems()) {
+      const pending = requests[item.issue.id];
+      if (pending?.quantity === item.amount && pending.unitPriceCents !== undefined) {
+        item.issue.price = String(pending.unitPriceCents / 100);
+      }
+      const totalCents = priceInCents(item.issue.price) * item.amount;
+      item.total = totalCents / 100;
+      this.#price += totalCents;
+    }
     localStorage.setItem(this.#storageKey, JSON.stringify(
       Object.fromEntries(this.getItems().map((item) => [item.issue.id, item.amount]))
     ));
