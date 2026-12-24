@@ -6,6 +6,7 @@ import {
 } from "./navigationAndFilterHandlers.js";
 import { createIssueHtmlElement, renderCartListFromCart, updateItemUiToMatchCart } from "./htmlGenerator.js";
 import { getTagInfo } from "./utils.js";
+import { formatEuro } from "../money.js";
 import type { IssueOnClient } from "../../../types.js";
 
 // Global variables
@@ -49,7 +50,7 @@ sendOrderButton.addEventListener("click", async () => {
     return;
   }
 
-  if (cart.returning && !confirm(`Potvrdi povrat ${cart.getItemCount()} kovanica i povećanje zalihe.`)) return;
+  if (cart.returning && !confirm(`Potvrdi povrat ${cart.getItemCount()} kovanica u vrijednosti ${formatEuro(cart.getPrice())} i povećanje zalihe.`)) return;
   cart.sending = true;
   sendOrderButton.disabled = true;
   clearOrderButton.disabled = true;
@@ -194,15 +195,14 @@ export function handlePrimaryTagClick(event: Event) {
 
 // Functions
 function getCoinAndIssuesFromHtmlElement(coinItemHtmlElement: HTMLElement) {
-  if (!fetchedData) {
-    console.error("No fetched data");
-    return { coin: undefined, issues: undefined };
+  const itemId = coinItemHtmlElement.id;
+  const selectedIssue = cart.getIssue(coinItemHtmlElement.dataset.issueId ?? "");
+  if (selectedIssue?.coin._id === itemId) {
+    return { coin: selectedIssue.coin, issues: [selectedIssue.issue] };
   }
 
-  const itemId = coinItemHtmlElement.id;
-
   // Find the coin data in the fetched data or in the cart
-  const coinInFetchedData = fetchedData.coinList.find((coin) => coin._id === itemId);
+  const coinInFetchedData = fetchedData?.coinList.find((coin) => coin._id === itemId);
 
   if (coinInFetchedData !== undefined) {
     const issueIds = coinInFetchedData.issueIds;

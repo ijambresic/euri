@@ -3,6 +3,7 @@ import { setItemTextInfoMaxWidth } from "./browseItemsScript.js";
 import { getCountryFromId, getYearFromId } from "./utils.js";
 import type { CoinOnClient, IssueOnClient } from "../../../types.js";
 import { cart } from "../cart.js";
+import { formatEuro } from "../money.js";
 
 const adminNavigation = document.querySelector(".adminNavigation") as HTMLElement;
 const titleButton = document.querySelector(".titleButton")!;
@@ -163,8 +164,8 @@ export function updateNavSelectedItemsWorth() {
   const moneyAmount = cart.getPrice();
   const qty = cart.getItemCount();
 
-  navSelectedItemsWorth.textContent = cart.returning ? `↩ ${qty} kom` : `€${moneyAmount} (${qty})`;
-  cartSum.textContent = cart.returning ? `Povrat: ${qty} kom` : `Total: €${moneyAmount} (${qty})`;
+  navSelectedItemsWorth.textContent = `${cart.returning ? "↩ " : ""}${formatEuro(moneyAmount)} (${qty})`;
+  cartSum.textContent = `${cart.returning ? "Vrijednost povrata" : "Total"} ${formatEuro(moneyAmount)} (${qty} kom)`;
 }
 
 function setDropdownValues(filterType: "year" | "country", filterValue: string) {

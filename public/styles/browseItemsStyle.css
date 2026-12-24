@@ -145,11 +145,6 @@ nav ul li:hover {
   margin-top: 0.5rem;
   font-size: 0.875rem;
 }
-.returnMode .priceAndQtyContainer .price,
-.returnMode .priceAndQtyContainer .times,
-.returnMode .priceAndQtyContainer .rightSide {
-  display: none;
-}
 button:disabled {
   opacity: 0.6;
   cursor: wait;
@@ -161,6 +156,8 @@ button:disabled {
   /* display: flex; */
   display: none;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
   align-items: center;
   margin-bottom: 2.5rem;
 }

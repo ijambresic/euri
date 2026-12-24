@@ -17,6 +17,8 @@ export type IssueDoc = {
     quantity: number;
     date: Date;
     timePeriods: string[];
+    unitPriceCents?: number;
+    totalCents?: number;
   }[];
 };
 type OrderDoc = Omit<Order, "_id">;
